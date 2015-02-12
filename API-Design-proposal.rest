@@ -23,7 +23,7 @@ Use the OAuth token with this header:
 * After submitting the credentials on the login page, the client will be redirected
   to ``<callback_url><oauth-token>``. The app can then use this token.
 
-**Remote Worker server scope**
+**remote worker server scope**
 
 The *remote worker server* API will eventually have to handle a dedicated OAuth scope (e.g.
 ``remote-worker-server``).
@@ -117,4 +117,102 @@ Websocket protocol
 
 At some point the client and the worker eventually connects the communication channel.
 
-Here is the 
+Here is the defined handshake protocol that let both the worker and the client knows they are ready to talk together.
+
+Handshake
+:::::::::
+
+When the client connects the websocket it sends the::
+
+    {
+        "messageType": "hello",
+        "workerId": "''<worker_id>''",
+        "action": "client-hello"
+    }
+
+
+When the gecko worker connects the worker channel, it sends the::
+
+    {
+        "messageType": "hello",
+        "workerId": "''<worker_id>''"
+        "action": "worker-hello"
+    }
+
+Progress
+::::::::
+
+The state of the communication channel change from:
+
+- **init**: When nobody is connected
+- **connecting**: When one of the party (worker or client) is connected
+- **connected**: When both parties are connected
+
+Each time the state change, parties receive the following stanza::
+
+    {
+        "messageType": "progress",
+        "workerId": "''<worker_id>''",
+        "status": "init|connecting|connected"
+    }
+
+Data channel
+::::::::::::
+
+When the state is "connected" the communication channel starts to work with this stanza::
+
+    {
+        "messageType": "data",
+        "workerId": "''<worker_id>''",
+        "data": "abcd"
+    }
+
+Any messages from the client is send to the worker and any messages from the worker is send to the client.
+
+Termination and errors
+::::::::::::::::::::::
+
+I case an error occured, the following stanza is sent::
+
+    {
+        "messageType": "terminated",
+        "workerId": "''<worker_id>''",
+        "reason": "closed"
+    }
+
+Termination reasons
+:::::::::::::::::::
+
+==================   ======    ======    ==============================================
+    Reason           Client    Worker                    Note
+==================   ======    ======    ==============================================
+client-timeout       √                   The handshake has timed out (The
+                                         client has exceeded the supervisory timer)
+worker-timeout                 √         The handshake has timed out (The
+                                         worker has exceeded the supervisory timer)
+timeout              √         √         The handshake has timed out (Both client and
+                                         worker have exceeded the supervisory timer)
+client-cancel        √                   The client has cancelled a pending 
+                                         handshake.
+client-closed        √                   The client WSS connection closed unexpectedly.
+worker-closed                  √         The worker connection closed unexpectedly.
+worker-unknown                 √         The indicated worker id does not exist.
+==================   ======    ======    ==============================================
+
+After a termination standza the worker is killed and the websocket is closed.
+
+
+Timer supervision
+:::::::::::::::::
+
+Supervisory Timer
+~~~~~~~~~~~~~~~~~
+
+After a ``POST /workers`` is made the server starts a 10 seconds supervisory timer
+
+* If the client does not connect and send a "hello" in this time period,
+  the server considers the handshake to be failed. The worker, if connected,
+  will receive a "progress"/"terminated" message with a reason of "timeout".
+* If the worker does not connect and send a "hello" in this time period,
+  the server considers the handshake to be failed. The client, if connected,
+  will receive a "progress"/"terminated" message with a reason of "timeout".
