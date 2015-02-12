@@ -175,8 +175,9 @@ Termination and errors
 I case an error occured, the following stanza is sent::
 
     {
-        "messageType": "terminated",
+        "messageType": "progress",
         "workerId": "''<worker_id>''",
+        "status": "terminated",
         "reason": "closed"
     }
 
