@@ -23,7 +23,7 @@ Use the OAuth token with this header:
 * After submitting the credentials on the login page, the client will be redirected
   to ``<callback_url><oauth-token>``. The app can then use this token.
 
-**remote worker server scope**
+**Remote Worker server scope**
 
 The *remote worker server* API will eventually have to handle a dedicated OAuth scope (e.g.
 ``remote-worker-server``).
