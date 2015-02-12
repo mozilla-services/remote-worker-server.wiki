@@ -191,8 +191,6 @@ client-timeout       √                   The handshake has timed out (The
                                          client has exceeded the supervisory timer)
 worker-timeout                 √         The handshake has timed out (The
                                          worker has exceeded the supervisory timer)
-timeout              √         √         The handshake has timed out (Both client and
-                                         worker have exceeded the supervisory timer)
 client-cancel        √                   The client has cancelled a pending 
                                          handshake.
 client-closed        √                   The client WSS connection closed unexpectedly.
@@ -213,7 +211,7 @@ After a ``POST /workers`` is made the server starts a 10 seconds supervisory tim
 
 * If the client does not connect and send a "hello" in this time period,
   the server considers the handshake to be failed. The worker, if connected,
-  will receive a "progress"/"terminated" message with a reason of "timeout".
+  will receive a "progress"/"terminated" message with a reason of "client-timeout".
 * If the worker does not connect and send a "hello" in this time period,
   the server considers the handshake to be failed. The client, if connected,
-  will receive a "progress"/"terminated" message with a reason of "timeout".
+  will receive a "progress"/"terminated" message with a reason of "worker-timeout".
