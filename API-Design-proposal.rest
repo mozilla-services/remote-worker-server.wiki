@@ -144,9 +144,9 @@ Progress
 
 The state of the communication channel change from:
 
-- ''init'': When nobody is connected
-- ''connecting'': When one of the party (worker or client) is connected
-- ''connected'': When both parties are connected
+- **init**: When nobody is connected
+- **connecting**: When one of the party (worker or client) is connected
+- **connected**: When both parties are connected
 
 Each time the state change, parties receive the following stanza::
 
