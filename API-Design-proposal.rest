@@ -56,77 +56,19 @@ Return the status of each service the *remote-worker-server* depends on. The ret
 Return ``200`` if the connection with each service is working properly and ``503`` if something doesn't work.
 
 
-POST /workers
--------------
-
-**Requires an FxA OAuth authentication**
-
-This is the endpoint to create a new remote worker.
-
-Request body
-::::::::::::
-
-The POST body is a JSON mapping containing:
-
-- ``source``: worker js source file URL
-
-Response body
-:::::::::::::
-
-The POST response body give you all the information about your new worker.
-A success response is ``202 Accepted`` with the following JSON mapping:
-
-- ``id``: The worker identifier
-- ``endpoint``: The location of the worker messaging websocket channel endpoint.
-
-Example
-:::::::
-
-.. code-block:: bash
-
-    http POST http://localhost:6000/v1/workers \
-        source=http://localhost:6000/static/demo-worker.js
-        Authorization: Bearer <oauth_token>
-
-    POST /v1/workers HTTP/1.1
-    Accept: application/json
-    Accept-Encoding: gzip, deflate
-    Content-Length: 27
-    Content-Type: application/json; charset=utf-8
-    Host: localhost
-    User-Agent: HTTPie/0.8.0
-
-    {
-        "source": "http://localhost:6000/static/demo-worker.js"
-    }
-
-    HTTP/1.1 202 Accepted
-    Connection: keep-alive
-    Content-Length: 614
-    Content-Type: application/json; charset=utf-8
-    Date: Thu, 12 Feb 2015 11:42:39 GMT
-
-    {
-        "id": "'2257ce8e78a74cbabac6721e2fb9ef16'",
-        "endpoint": "ws://localhost:6000/v1/websocket"
-    }
-
-
 Websocket protocol
 ------------------
 
-At some point the client and the worker eventually connects the communication channel.
+When a client wants to create a remote worker she connects to the websocket endpoint and send the Worker source URL.
 
-Here is the defined handshake protocol that let both the worker and the client knows they are ready to talk together.
-
-Handshake
-:::::::::
+Starting a worker
+:::::::::::::::::
 
 When the client connects the websocket it sends the::
 
     {
         "messageType": "hello",
-        "workerId": "''<worker_id>''",
+        "source": "https://worker.uri/source.js",
         "action": "client-hello"
     }
 
@@ -139,32 +81,15 @@ When the gecko worker connects the worker channel, it sends the::
         "action": "worker-hello"
     }
 
-Progress
-::::::::
-
-The state of the communication channel change from:
-
-- **init**: When nobody is connected
-- **connecting**: When one of the party (worker or client) is connected
-- **connected**: When both parties are connected
-
-Each time the state change, parties receive the following stanza::
-
-    {
-        "messageType": "progress",
-        "workerId": "''<worker_id>''",
-        "status": "init|connecting|connected"
-    }
-
 Data channel
 ::::::::::::
 
-When the state is "connected" the communication channel starts to work with this stanza::
+As soon as both the client and the server are connected together on the websocket, the communication channel starts to work with this stanza::
 
     {
         "messageType": "data",
         "workerId": "''<worker_id>''",
-        "data": "abcd"
+        "data": {JSON DATA}
     }
 
 Any messages from the client is send to the worker and any messages from the worker is send to the client.
@@ -187,31 +112,8 @@ Termination reasons
 ==================   ======    ======    ==============================================
     Reason           Client    Worker                    Note
 ==================   ======    ======    ==============================================
-client-timeout       √                   The handshake has timed out (The
-                                         client has exceeded the supervisory timer)
-worker-timeout                 √         The handshake has timed out (The
-                                         worker has exceeded the supervisory timer)
-client-cancel        √                   The client has cancelled a pending 
-                                         handshake.
 client-closed        √                   The client WSS connection closed unexpectedly.
 worker-closed                  √         The worker connection closed unexpectedly.
-worker-unknown                 √         The indicated worker id does not exist.
 ==================   ======    ======    ==============================================
 
 After a termination standza the worker is killed and the websocket is closed.
-
-
-Timer supervision
-:::::::::::::::::
-
-Supervisory Timer
-~~~~~~~~~~~~~~~~~
-
-After a ``POST /workers`` is made the server starts a 10 seconds supervisory timer
-
-* If the client does not connect and send a "hello" in this time period,
-  the server considers the handshake to be failed. The worker, if connected,
-  will receive a "progress"/"terminated" message with a reason of "client-timeout".
-* If the worker does not connect and send a "hello" in this time period,
-  the server considers the handshake to be failed. The client, if connected,
-  will receive a "progress"/"terminated" message with a reason of "worker-timeout".
