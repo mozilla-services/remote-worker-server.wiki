@@ -17,11 +17,33 @@ Use the OAuth token with this header:
     it is the way to go as they handle caching on their side.
 
 
-**Obtain the token**
+The ``GET /v1/fxa-oauth/params`` endpoint can be use to get the
+configuration in order to trade the Firefox Account BrowserID with a
+Bearer Token. `See Firefox Account documentation about this behavior
+<https://developer.mozilla.org/en-US/Firefox_Accounts#Firefox_Accounts_BrowserID_API>`_
 
-* Navigate the client to ``/v1/fxa-oauth/login?redirect=<callback_url>``. There the client will be redirected to a login form on the FxA content server
-* After submitting the credentials on the login page, the client will be redirected
-  to ``<callback_url><oauth-token>``. The app can then use this token.
+.. code-block:: http
+
+    $ http GET http://localhost:8000/v0/fxa-oauth/params -v
+
+    GET /v0/fxa-oauth/params HTTP/1.1
+    Accept: */*
+    Accept-Encoding: gzip, deflate
+    Host: localhost:8000
+    User-Agent: HTTPie/0.8.0
+
+
+    HTTP/1.1 200 OK
+    Content-Length: 103
+    Content-Type: application/json; charset=UTF-8
+    Date: Thu, 19 Feb 2015 09:28:37 GMT
+    Server: waitress
+
+    {
+        "client_id": "89513028159972bc",
+        "oauth_uri": "https://oauth-stable.dev.lcip.org",
+        "scope": "profile"
+    }
 
 **Remote Worker server scope**
 
