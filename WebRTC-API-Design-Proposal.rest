@@ -1,0 +1,136 @@
+*Remote worker server* is a service that enable you to run Gecko worker remotely on a Gecko headless sandbox in the cloud and communicate with it through a WebRTC data channel.
+
+.. contents:: :depth: 2
+
+Authentication
+==============
+
+Use the OAuth token with this header:
+
+::
+
+    Authorization: Bearer <oauth_token>
+
+:note:
+    This approach is straightforward, but implies the *remote worker server* API to
+    check the token on the FxA server at each request. However the FxA team told us
+    it is the way to go as they handle caching on their side.
+
+
+**Obtain the token**
+
+* Navigate the client to ``/v1/fxa-oauth/login?redirect=<callback_url>``. There the client will be redirected to a login form on the FxA content server
+* After submitting the credentials on the login page, the client will be redirected
+  to ``<callback_url><oauth-token>``. The app can then use this token.
+
+**Remote Worker server scope**
+
+The *remote worker server* API will eventually have to handle a dedicated OAuth scope (e.g.
+``remote-worker-server``).
+
+So far the FxA server only handles the ``profile`` scope.
+
+API
+===
+
+GET /
+-----
+
+The returned value is a JSON mapping containing:
+
+- ``hello``: the name of the service (``"remote-worker-server"``)
+- ``version``: complete version (``"X.Y.Z"``)
+- ``url``: absolute URI (without a trailing slash) of the API (*can be used by client to build URIs*)
+- ``eos``: date of end of support in ISO 8601 format (``"yyyy-mm-dd"``, undefined if unknown)
+- ``documentation``: Service Documentation URL.
+
+
+GET /__heartbeat__
+------------------
+
+Return the status of each service the *remote-worker-server* depends on. The returned value is a JSON mapping containing:
+
+- ``pubsub`` true if operational
+- ``gecko-cluster`` true if operational
+
+Return ``200`` if the connection with each service is working properly and ``503`` if something doesn't work.
+
+
+Websocket protocol
+------------------
+
+When a client wants to create a remote worker she connects to the websocket endpoint and send the Worker source URL as well as her WebRTC SDP offer.
+
+Starting a worker
+:::::::::::::::::
+
+When the client connects the websocket it sends the::
+
+    {
+        "messageType": "hello",
+        "action": "client-hello",
+        "authorization": "Bearer <oauth-token>",
+        "source": "https://worker.uri/source.js",
+        "webrtc-offer": "<sdp-offer>"
+    }
+
+
+When the gecko worker connects the worker channel, it sends the::
+
+    {
+        "messageType": "hello",
+        "action": "worker-hello",
+        "workerId": "''<worker_id>''"
+        "webrtc-answer": "<sdp-answer>"
+    }
+
+
+Connected standza
+:::::::::::::::::
+
+As soon as the party is connected to the WebRTC data channel, they send::
+
+    {
+        "messageType": "progress",
+        "workerId": "''<worker_id>''",
+        "status": "connected"
+    }
+
+When the client sent and has got the ``connected`` status it closes the websocket.
+
+
+WebRTC Data channel
+:::::::::::::::::::
+
+As soon as both the client and the server are connected together on the websocket, the WebRTC data channel is setup between the two pairs and then can start to talk as in a normal worker channel.
+
+As soon as the data channel is setup, the websocket is closed.
+
+Any messages from the client is send to the worker and any messages from the worker is send to the client.
+
+Termination and errors
+::::::::::::::::::::::
+
+I case an error occured, the following stanza is sent on the websocket::
+
+    {
+        "messageType": "progress",
+        "workerId": "''<worker_id>''",
+        "status": "terminated",
+        "reason": "closed"
+    }
+
+Termination reasons
+:::::::::::::::::::
+
+====================   ======    ======    ==============================================
+    Reason             Client    Worker                    Note
+====================   ======    ======    ==============================================
+client-closed          √                   The client WSS connection closed unexpectedly.
+worker-closed                    √         The worker connection closed unexpectedly.
+client-webrtc-failed   √                   The client WebRTC channel setup failed.
+worker-webrtc-failed             √         The worker WebRTC channel setup failed.
+====================   ======    ======    ==============================================
+
+After a termination standza the worker is killed and both the websocket and the data channel are closed.
+In case the worker doesn't have a data channel anymore, it dies.
