@@ -93,7 +93,7 @@ When the client connects the websocket it sends the::
         "action": "client-hello",
         "authorization": "Bearer <oauth-token>",
         "source": "https://worker.uri/source.js",
-        "webrtc-offer": "<sdp-offer>"
+        "webrtcOffer": "<sdp-offer>"
     }
 
 
@@ -103,7 +103,7 @@ When the gecko worker connects the worker channel, it sends the::
         "messageType": "hello",
         "action": "worker-hello",
         "workerId": "''<worker_id>''"
-        "webrtc-answer": "<sdp-answer>"
+        "webrtcAnswer": "<sdp-answer>"
     }
 
 
@@ -156,3 +156,44 @@ worker-webrtc-failed             √         The worker WebRTC channel setup fai
 
 After a termination standza the worker is killed and both the websocket and the data channel are closed.
 In case the worker doesn't have a data channel anymore, it dies.
+
+Protocol between the server and the Gecko headless
+==================================================
+
+When the gecko starts, it connects to the server with the websocket protocol.
+
+On ``wss://server_host/worker``
+
+Connecting to the server
+------------------------
+When the gecko connects the websocket, it sends::
+
+    {
+        "messageType": "hello",
+        "action": "worker-hello",
+        "geckoID": "''<gecko_profile_id>''"
+    }
+
+The ``geckoID`` is the unique id that we will route the same user to. It should stay the same for the same gecko profile.
+
+When receiving a SDP offer
+--------------------------
+
+When the server receive a SDP offer, it will generate a worker id and send on the Gecko headless websocket::
+
+    {
+        "messageType": "new-worker",
+        "workerId": "''<worker_id>''",
+        "source": "https://worker.uri/source.js",
+        "webrtcOffer": "<sdp-offer>"
+    }
+
+Then the gecko server should create the worker and return:
+
+    {
+        "messageType": "worker-created",
+        "workerId": "''<worker_id>''",
+        "webrtcAnswer": "<sdp-answer>"
+    }
+
+When the gecko stops it just close the connection.
