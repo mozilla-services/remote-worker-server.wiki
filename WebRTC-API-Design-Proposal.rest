@@ -183,6 +183,7 @@ When the server receive a SDP offer, it will generate a worker id and send on th
 
     {
         "messageType": "new-worker",
+        "userId": "''<user_id>''",
         "workerId": "''<worker_id>''",
         "source": "https://worker.uri/source.js",
         "webrtcOffer": "<sdp-offer>"
