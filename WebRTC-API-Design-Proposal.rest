@@ -188,7 +188,7 @@ When the server receive a SDP offer, it will generate a worker id and send on th
         "webrtcOffer": "<sdp-offer>"
     }
 
-Then the gecko server should create the worker and return:
+Then the gecko server should create the worker and return::
 
     {
         "messageType": "worker-created",
